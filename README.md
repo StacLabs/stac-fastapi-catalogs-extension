@@ -81,11 +81,22 @@ according to your enabled capabilities:
 - Optional (only if scoped search endpoints are enabled):
 	- https://api.stacspec.org/v1.0.0/item-search
 	- https://api.stacspec.org/v1.0.0/multi-tenant-catalogs/search
+- Optional (only if catalog-scoped aggregation endpoints are enabled):
+	- https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation
 - Optional (only if binding Collection Search parameters on the scoped
 	collections listing):
 	- https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search
 	- the upstream `collection-search` classes for each parameter group
 		supported (e.g. https://api.stacspec.org/v1.0.0/collection-search)
+
+`CatalogsAggregationExtension` registers the scoped `/aggregations` and
+`/aggregate` routes. Configure it with an `AsyncCatalogsAggregationClient`,
+backend-provided GET and POST request models, and response models as needed.
+The backend receives `catalog_id` and is responsible for applying the
+descendant scope and deduplicating collections/items. This extension advertises
+only the multi-tenant aggregation marker; the deployment must separately
+advertise and implement the upstream STAC Aggregation conformance classes and
+root endpoints before enabling the marker.
 
 Operational guidance:
 
@@ -139,6 +150,7 @@ the AsyncBaseCatalogsClient contract.
   - `CatalogsExtension`: Read-only discovery endpoints for catalogs
   - `CatalogsTransactionExtension`: Write operations (POST, PUT, DELETE) for catalog management
   - `CatalogsSearchExtension`: Scoped search endpoints bounded to a catalog's descendant tree
+  - `CatalogsAggregationExtension`: Optional scoped aggregation routes; backend clients provide the models and enforce catalog scope
 - Request/response models for catalogs, children, and search APIs
 - Abstract client contracts: `AsyncBaseCatalogsClient` and `AsyncCatalogsSearchClient`
 

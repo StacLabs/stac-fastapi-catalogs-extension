@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+- Added the optional `CatalogsAggregationExtension` and `AsyncCatalogsAggregationClient` for catalog-scoped aggregation schema, GET, and POST routes. Backends inject request/response models and apply descendant scoping; the extension advertises only the `multi-tenant-catalogs#aggregation` marker.
+
 ## [v1.1.0] - 2026-11-18
 
 ### Added
