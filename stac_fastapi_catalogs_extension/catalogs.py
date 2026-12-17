@@ -24,6 +24,7 @@ from .client import (
     AsyncCatalogsSearchClient,
 )
 from .types import (
+    CatalogAggregationsGetRequest,
     CatalogChildrenRequest,
     CatalogCollectionItemsRequest,
     CatalogCollectionItemUri,
@@ -60,7 +61,7 @@ CATALOGS_SEARCH_CONFORMANCE = [
 ]
 
 CATALOGS_AGGREGATION_CONFORMANCE = [
-    "https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation",
+    "https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation",
 ]
 
 # Advertise only when GET /catalogs/{catalog_id}/collections implements the
@@ -72,7 +73,7 @@ CATALOGS_AGGREGATION_CONFORMANCE = [
 CATALOGS_COLLECTION_SEARCH_CONFORMANCE = [
     "https://api.stacspec.org/v1.0.0/collection-search",
     "http://www.opengis.net/spec/ogcapi-common-2/1.0/conf/simple-query",
-    "https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search",
+    "https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search",
 ]
 
 
@@ -692,11 +693,17 @@ class CatalogsAggregationExtension(ApiExtension):
 
     The backend supplies request and response models and is responsible for
     restricting aggregation to the specified catalog and its descendants.
+    It must also emit the `aggregate`/`aggregations` links the spec requires
+    on Sub-Catalog landing pages (`/catalogs/{catalogId}`) and scoped
+    collections (`/catalogs/{catalogId}/collections/{collectionId}`), and
+    advertise POST on the `rel="aggregate"` link via `"method": "POST"` only
+    when `expose_post` is enabled.
     """
 
     client: AsyncCatalogsAggregationClient = attr.ib(kw_only=True)
     aggregate_get_request_model: Type[APIRequest] = attr.ib(kw_only=True)
     aggregate_post_request_model: Type[BaseModel] = attr.ib(kw_only=True)
+    expose_post: bool = attr.ib(default=True, kw_only=True)
     settings: dict = attr.ib(default=attr.Factory(dict), kw_only=True)
     conformance_classes: list[str] = attr.ib(
         default=attr.Factory(lambda: CATALOGS_AGGREGATION_CONFORMANCE.copy()),
@@ -727,16 +734,18 @@ class CatalogsAggregationExtension(ApiExtension):
             catalog_id: Annotated[str, Path(description="Catalog ID")] = attr.ib(
                 kw_only=True
             )
-            aggregate_request: Annotated[
-                aggregate_post_body_model, Body(...)
-            ] = attr.ib(kw_only=True)  # type: ignore
+            aggregate_request: Annotated[  # type: ignore[valid-type]
+                aggregate_post_body_model, Body(...)  # type: ignore[valid-type]
+            ] = attr.ib(
+                kw_only=True
+            )  # type: ignore
 
         self.router.add_api_route(
             name="Catalog Aggregations",
             path="/catalogs/{catalog_id}/aggregations",
             methods=["GET"],
             endpoint=create_async_endpoint(
-                self.client.catalog_aggregations_get, CatalogsUri
+                self.client.catalog_aggregations_get, CatalogAggregationsGetRequest
             ),
             response_class=self.response_class,
             summary="Get Catalog Aggregations",
@@ -760,20 +769,21 @@ class CatalogsAggregationExtension(ApiExtension):
             tags=["Catalogs Aggregation"],
         )
 
-        self.router.add_api_route(
-            name="Catalog Aggregate (POST)",
-            path="/catalogs/{catalog_id}/aggregate",
-            methods=["POST"],
-            endpoint=create_async_endpoint(
-                self.client.catalog_aggregate_post, CatalogAggregatePostRequest
-            ),
-            response_class=self.response_class,
-            summary="Aggregate Catalog Items",
-            description=(
-                "Aggregate items in a catalog and its descendant catalogs "
-                "using a JSON request body."
-            ),
-            tags=["Catalogs Aggregation"],
-        )
+        if self.expose_post:
+            self.router.add_api_route(
+                name="Catalog Aggregate (POST)",
+                path="/catalogs/{catalog_id}/aggregate",
+                methods=["POST"],
+                endpoint=create_async_endpoint(
+                    self.client.catalog_aggregate_post, CatalogAggregatePostRequest
+                ),
+                response_class=self.response_class,
+                summary="Aggregate Catalog Items",
+                description=(
+                    "Aggregate items in a catalog and its descendant catalogs "
+                    "using a JSON request body."
+                ),
+                tags=["Catalogs Aggregation"],
+            )
 
         app.include_router(self.router, tags=["Catalogs Aggregation"])

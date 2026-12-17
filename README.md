@@ -82,21 +82,30 @@ according to your enabled capabilities:
 	- https://api.stacspec.org/v1.0.0/item-search
 	- https://api.stacspec.org/v1.0.0/multi-tenant-catalogs/search
 - Optional (only if catalog-scoped aggregation endpoints are enabled):
-	- https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation
+	- https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation
 - Optional (only if binding Collection Search parameters on the scoped
 	collections listing):
-	- https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search
+	- https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search
 	- the upstream `collection-search` classes for each parameter group
 		supported (e.g. https://api.stacspec.org/v1.0.0/collection-search)
 
-`CatalogsAggregationExtension` registers the scoped `/aggregations` and
-`/aggregate` routes. Configure it with an `AsyncCatalogsAggregationClient`,
-backend-provided GET and POST request models, and response models as needed.
-The backend receives `catalog_id` and is responsible for applying the
-descendant scope and deduplicating collections/items. This extension advertises
-only the multi-tenant aggregation marker; the deployment must separately
-advertise and implement the upstream STAC Aggregation conformance classes and
-root endpoints before enabling the marker.
+`CatalogsAggregationExtension` registers the scoped `GET /aggregations`,
+`GET /aggregate`, and `POST /aggregate` routes (POST is a MAY in the spec —
+set `expose_post=False` to serve only the GET routes). Configure it with an
+`AsyncCatalogsAggregationClient`, backend-provided GET and POST request
+models, and response models as needed. The backend receives `catalog_id` and
+request fields via `**kwargs` (including the `aggregations` parameter on
+`GET /aggregations`) and is responsible for applying the descendant scope
+and deduplicating collections/items. This extension advertises only the
+multi-tenant aggregation marker; the deployment must separately advertise
+and implement the upstream STAC Aggregation conformance classes and root
+endpoints before enabling the marker — upstream `aggregation#query` and
+`aggregation#filter` classes advertised at the root bind their parameter
+groups to the scoped endpoints. The backend is also responsible for the spec's
+link requirements: `rel="aggregate"` and `rel="aggregations"` links on each
+Sub-Catalog landing page (`"method": "POST"` on `rel="aggregate"` only when
+POST is exposed) and on scoped collections, pointing to the global
+`/collections/{collectionId}` aggregation endpoints.
 
 Operational guidance:
 
@@ -349,7 +358,7 @@ route the multi-tenant-catalogs specification treats the STAC API Collection
 Search parameters (`bbox`, `datetime`, `fields`, `sortby`, `q`,
 `filter`/`filter-lang`/`filter-crs`) as an **optional** capability bound
 through the
-`https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search`
+`https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search`
 marker class. The marker is a binding only: each parameter group applies
 solely while the corresponding upstream `collection-search` conformance class
 is also advertised (e.g. `collection-search` for `bbox`/`datetime`,

@@ -19,6 +19,7 @@ from .client import (
     BaseCatalogsSearchClient,
 )
 from .types import (
+    CatalogAggregationsGetRequest,
     CatalogChildrenRequest,
     CatalogCollectionItemsRequest,
     CatalogCollectionItemUri,
@@ -64,6 +65,7 @@ __all__ = [
     "CatalogCollectionsRequest",
     "SubCatalogsRequest",
     "CatalogChildrenRequest",
+    "CatalogAggregationsGetRequest",
     "CreateCatalogRequest",
     "UpdateCatalogRequest",
     "CreateCatalogCollectionRequest",
