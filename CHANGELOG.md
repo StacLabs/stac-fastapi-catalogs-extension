@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-12-17
+
 ### Added
 - Added the optional `CatalogsAggregationExtension` and `AsyncCatalogsAggregationClient` for catalog-scoped aggregation schema, GET, and POST routes (POST is optional — `expose_post=False` serves only the GET routes). Backends inject request/response models, receive `catalog_id` plus request fields (including `aggregations` on the schema route) via `**kwargs`, and apply descendant scoping; the extension advertises only the `multi-tenant-catalogs#aggregation` marker.
 
@@ -187,7 +189,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 	with the Black profile.
 
 
-[Unreleased]: https://github.com/StacLabs/stac-fastapi-catalogs-extension/compare/v1.1.0...main
+[Unreleased]: https://github.com/StacLabs/stac-fastapi-catalogs-extension/compare/v1.2.0...main
+[v1.2.0]: https://github.com/StacLabs/stac-fastapi-catalogs-extension/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/StacLabs/stac-fastapi-catalogs-extension/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/StacLabs/stac-fastapi-catalogs-extension/compare/v0.5.0...v1.0.0
 [v0.5.0]: https://github.com/StacLabs/stac-fastapi-catalogs-extension/compare/v0.4.0...v0.5.0
