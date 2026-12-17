@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import attr
 import pytest
 from fastapi import Query, Request
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from stac_fastapi.api.app import StacApi
 from stac_fastapi.api.models import create_request_model
 from stac_fastapi.types.config import ApiSettings
@@ -29,11 +29,13 @@ from starlette.testclient import TestClient
 from typing_extensions import Annotated
 
 from stac_fastapi_catalogs_extension import (
+    CATALOGS_AGGREGATION_CONFORMANCE,
     CATALOGS_COLLECTION_SEARCH_CONFORMANCE,
     CATALOGS_CORE_CONFORMANCE,
     CatalogChildrenRequest,
     CatalogCollectionItemsRequest,
     CatalogCollectionsRequest,
+    CatalogsAggregationExtension,
     CatalogsExtension,
     CatalogsGetRequest,
     CatalogsSearchExtension,
@@ -42,6 +44,7 @@ from stac_fastapi_catalogs_extension import (
 )
 from stac_fastapi_catalogs_extension.client import (
     AsyncBaseCatalogsClient,
+    AsyncCatalogsAggregationClient,
     AsyncCatalogsSearchClient,
 )
 from stac_fastapi_catalogs_extension.types import Catalogs, Children, ObjectUri
@@ -1133,7 +1136,7 @@ def test_enabled_conformance_includes_collection_search_class() -> None:
     # The spec requires the marker class in the root landing page conformsTo
     assert root_response.status_code == 200, root_response.text
     marker_class = (
-        "https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search"
+        "https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search"
     )
     assert marker_class in root_response.json()["conformsTo"]
     assert search_response.status_code == 200, search_response.text
@@ -1445,6 +1448,183 @@ def test_default_model_omits_extra_query_params() -> None:
         )
     assert response.status_code == 200, response.text
     assert "sortby" not in catalogs_client.received
+
+
+@attr.s
+class AggregationGetRequest(APIRequest):
+    query: Annotated[str | None, Query(description="Aggregation query")] = attr.ib(
+        default=None
+    )
+
+
+class AggregationPostRequest(BaseModel):
+    aggregations: list[str]
+
+
+class RecordingCatalogsAggregationClient(AsyncCatalogsAggregationClient):
+    """Records requests routed to the optional aggregation client."""
+
+    def __init__(self) -> None:
+        self.received: dict = {}
+
+    async def catalog_aggregations_get(
+        self, catalog_id: str, request: Request | None = None, **kwargs
+    ) -> BaseModel | dict | Response:
+        self.received = {"catalog_id": catalog_id, **kwargs}
+        return {"aggregations": ["platform"], "extra": "discard"}
+
+    async def catalog_aggregate_get(
+        self, catalog_id: str, request: Request | None = None, **kwargs
+    ) -> BaseModel | dict | Response:
+        self.received = {"catalog_id": catalog_id, **kwargs}
+        return {"aggregations": ["sentinel-2"], "extra": "discard"}
+
+    async def catalog_aggregate_post(
+        self,
+        catalog_id: str,
+        aggregate_request: BaseModel,
+        request: Request | None = None,
+        **kwargs,
+    ) -> BaseModel | dict | Response:
+        self.received = {
+            "catalog_id": catalog_id,
+            "aggregate_request": aggregate_request,
+            **kwargs,
+        }
+        return {"aggregations": ["sentinel-2"], "extra": "discard"}
+
+
+def _app_with_aggregation_client(
+    aggregation_client: RecordingCatalogsAggregationClient,
+    **extension_kwargs,
+) -> StacApi:
+    settings = ApiSettings()
+    extension_settings = settings.model_dump()
+    extension_settings["enable_response_models"] = True
+    return StacApi(
+        settings=settings,
+        client=DummyCoreClient(),
+        extensions=[
+            CatalogsExtension(
+                client=DummyCatalogsClient(),
+                settings=extension_settings,
+            ),
+            CatalogsAggregationExtension(
+                client=aggregation_client,
+                aggregate_get_request_model=AggregationGetRequest,
+                aggregate_post_request_model=AggregationPostRequest,
+                settings=extension_settings,
+                **extension_kwargs,
+            ),
+        ],
+    )
+
+
+def test_catalog_aggregation_routes_delegate_to_client() -> None:
+    """Aggregation routes forward catalog context, parameters, and body."""
+    aggregation_client = RecordingCatalogsAggregationClient()
+    api = _app_with_aggregation_client(aggregation_client)
+    with TestClient(api.app) as test_client:
+        schema_response = test_client.get(
+            "/catalogs/test-catalog/aggregations",
+            params={"aggregations": "platform,frequency"},
+        )
+        schema_received = aggregation_client.received.copy()
+        get_response = test_client.get(
+            "/catalogs/test-catalog/aggregate", params={"query": "platform"}
+        )
+        get_received = aggregation_client.received.copy()
+        post_response = test_client.post(
+            "/catalogs/test-catalog/aggregate",
+            json={"aggregations": ["platform"]},
+        )
+
+    assert schema_response.status_code == 200, schema_response.text
+    assert schema_response.json() == {
+        "aggregations": ["platform"],
+        "extra": "discard",
+    }
+    assert schema_received == {
+        "catalog_id": "test-catalog",
+        "aggregations": "platform,frequency",
+    }
+    assert get_response.status_code == 200, get_response.text
+    assert get_response.json() == {"aggregations": ["sentinel-2"], "extra": "discard"}
+    assert get_received == {"catalog_id": "test-catalog", "query": "platform"}
+    assert aggregation_client.received["aggregate_request"] == AggregationPostRequest(
+        aggregations=["platform"]
+    )
+    assert post_response.status_code == 200, post_response.text
+    assert post_response.json() == {
+        "aggregations": ["sentinel-2"],
+        "extra": "discard",
+    }
+
+
+def test_catalog_aggregation_conformance_is_registered() -> None:
+    """The optional extension registers only its multi-tenant marker."""
+    aggregation_client = RecordingCatalogsAggregationClient()
+    api = _app_with_aggregation_client(aggregation_client)
+    with TestClient(api.app) as test_client:
+        root_response = test_client.get("/")
+        catalog_response = test_client.get("/catalogs/test-catalog/conformance")
+
+    marker = "https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation"
+    assert root_response.status_code == 200, root_response.text
+    assert marker in root_response.json()["conformsTo"]
+    assert catalog_response.status_code == 200, catalog_response.text
+    assert marker in catalog_response.json()["conformsTo"]
+    assert CATALOGS_AGGREGATION_CONFORMANCE == [marker]
+
+
+def test_catalog_aggregation_is_not_enabled_by_default(
+    client_readonly: TestClient,
+) -> None:
+    """The core catalogs extension does not expose aggregation implicitly."""
+    root_response = client_readonly.get("/")
+    aggregate_response = client_readonly.get("/catalogs/test-catalog/aggregate")
+    marker = "https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation"
+
+    assert root_response.status_code == 200, root_response.text
+    assert marker not in root_response.json()["conformsTo"]
+    assert aggregate_response.status_code == 404
+
+
+def test_catalog_aggregation_post_route_is_optional() -> None:
+    """POST /aggregate is a MAY in the spec; expose_post=False omits it."""
+    aggregation_client = RecordingCatalogsAggregationClient()
+    api = _app_with_aggregation_client(aggregation_client, expose_post=False)
+    with TestClient(api.app) as test_client:
+        post_response = test_client.post(
+            "/catalogs/test-catalog/aggregate",
+            json={"aggregations": ["platform"]},
+        )
+        get_response = test_client.get(
+            "/catalogs/test-catalog/aggregate", params={"query": "platform"}
+        )
+        root_response = test_client.get("/")
+
+    assert get_response.status_code == 200, get_response.text
+    assert post_response.status_code == 405, post_response.text
+    marker = "https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation"
+    assert marker in root_response.json()["conformsTo"]
+
+
+def test_catalog_aggregation_request_models_are_used_in_openapi() -> None:
+    """Injected GET/POST request models shape the OpenAPI routes."""
+    api = _app_with_aggregation_client(RecordingCatalogsAggregationClient())
+    with TestClient(api.app) as test_client:
+        schema = test_client.get("/api").json()
+
+    paths = schema["paths"]
+    aggregations_route = paths["/catalogs/{catalog_id}/aggregations"]["get"]
+    get_route = paths["/catalogs/{catalog_id}/aggregate"]["get"]
+    post_route = paths["/catalogs/{catalog_id}/aggregate"]["post"]
+    assert "aggregations" in {
+        param["name"] for param in aggregations_route["parameters"]
+    }
+    assert "query" in {param["name"] for param in get_route["parameters"]}
+    assert "requestBody" in post_route
 
 
 LIST_ROUTES = [

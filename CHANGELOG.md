@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+- Added the optional `CatalogsAggregationExtension` and `AsyncCatalogsAggregationClient` for catalog-scoped aggregation schema, GET, and POST routes (POST is optional — `expose_post=False` serves only the GET routes). Backends inject request/response models, receive `catalog_id` plus request fields (including `aggregations` on the schema route) via `**kwargs`, and apply descendant scoping; the extension advertises only the `multi-tenant-catalogs#aggregation` marker.
+
+### Fixed
+- Updated the `multi-tenant-catalogs#collection-search` and `multi-tenant-catalogs#aggregation` marker URIs to `v1.1.0`, the multi-tenant-catalogs spec release that defines them; `v1.0.0` classes (`multi-tenant-catalogs`, `/search`, `/transaction`) are unchanged.
+
 ## [v1.1.0] - 2026-11-18
 
 ### Added

@@ -122,6 +122,20 @@ class SubCatalogsRequest(CatalogsUri):
 
 
 @attr.s
+class CatalogAggregationsGetRequest(CatalogsUri):
+    """Parameters for /catalogs/{catalog_id}/aggregations.
+
+    The upstream STAC API - Aggregation endpoint returns only the named
+    aggregations requested via ``aggregations`` by default.
+    """
+
+    aggregations: Annotated[
+        str | None,
+        Query(description="Comma-separated aggregation names to describe"),
+    ] = attr.ib(default=None)
+
+
+@attr.s
 class CatalogChildrenRequest(CatalogsUri):
     """Parameters for /catalogs/{catalog_id}/children."""
 

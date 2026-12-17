@@ -1,21 +1,25 @@
 """stac-fastapi-catalogs-extension: Multi-tenant catalog hierarchies for STAC FastAPI."""
 
 from .catalogs import (
+    CATALOGS_AGGREGATION_CONFORMANCE,
     CATALOGS_COLLECTION_SEARCH_CONFORMANCE,
     CATALOGS_CORE_CONFORMANCE,
     CATALOGS_SEARCH_CONFORMANCE,
     CATALOGS_TRANSACTION_CONFORMANCE,
+    CatalogsAggregationExtension,
     CatalogsExtension,
     CatalogsSearchExtension,
     CatalogsTransactionExtension,
 )
 from .client import (
     AsyncBaseCatalogsClient,
+    AsyncCatalogsAggregationClient,
     AsyncCatalogsSearchClient,
     BaseCatalogsClient,
     BaseCatalogsSearchClient,
 )
 from .types import (
+    CatalogAggregationsGetRequest,
     CatalogChildrenRequest,
     CatalogCollectionItemsRequest,
     CatalogCollectionItemUri,
@@ -39,7 +43,9 @@ __all__ = [
     "CatalogsExtension",
     "CatalogsTransactionExtension",
     "CatalogsSearchExtension",
+    "CatalogsAggregationExtension",
     "AsyncBaseCatalogsClient",
+    "AsyncCatalogsAggregationClient",
     "AsyncCatalogsSearchClient",
     "BaseCatalogsClient",
     "BaseCatalogsSearchClient",
@@ -50,6 +56,7 @@ __all__ = [
     "CATALOGS_TRANSACTION_CONFORMANCE",
     "CATALOGS_SEARCH_CONFORMANCE",
     "CATALOGS_COLLECTION_SEARCH_CONFORMANCE",
+    "CATALOGS_AGGREGATION_CONFORMANCE",
     "CatalogsUri",
     "CatalogsGetRequest",
     "CatalogCollectionUri",
@@ -58,6 +65,7 @@ __all__ = [
     "CatalogCollectionsRequest",
     "SubCatalogsRequest",
     "CatalogChildrenRequest",
+    "CatalogAggregationsGetRequest",
     "CreateCatalogRequest",
     "UpdateCatalogRequest",
     "CreateCatalogCollectionRequest",

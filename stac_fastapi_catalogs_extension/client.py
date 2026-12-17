@@ -14,6 +14,7 @@ from typing import Literal
 
 import attr
 from fastapi import Request
+from pydantic import BaseModel
 from stac_fastapi.types.search import BaseSearchPostRequest
 from stac_pydantic.api.collections import Collections
 from stac_pydantic.catalog import Catalog
@@ -536,3 +537,43 @@ class BaseCatalogsSearchClient(abc.ABC):
     """
 
     pass
+
+
+class AsyncCatalogsAggregationClient(abc.ABC):
+    """Optional async client contract for scoped catalog aggregations.
+
+    Implement this interface alongside the catalogs client to enable
+    ``CatalogsAggregationExtension``. Each method receives the catalog ID so
+    the backend can scope aggregation to that catalog and its descendants.
+    """
+
+    @abc.abstractmethod
+    async def catalog_aggregations_get(
+        self,
+        catalog_id: str,
+        request: Request | None = None,
+        **kwargs,
+    ) -> BaseModel | dict | Response:
+        """Return the aggregation schema for a catalog's descendant scope."""
+        ...
+
+    @abc.abstractmethod
+    async def catalog_aggregate_get(
+        self,
+        catalog_id: str,
+        request: Request | None = None,
+        **kwargs,
+    ) -> BaseModel | dict | Response:
+        """Run a catalog-scoped aggregation using GET query parameters."""
+        ...
+
+    @abc.abstractmethod
+    async def catalog_aggregate_post(
+        self,
+        catalog_id: str,
+        aggregate_request: BaseModel,
+        request: Request | None = None,
+        **kwargs,
+    ) -> BaseModel | dict | Response:
+        """Run a catalog-scoped aggregation using a JSON request body."""
+        ...
